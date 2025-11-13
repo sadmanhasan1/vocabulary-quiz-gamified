@@ -1,0 +1,485 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Gamified Vocabulary Quiz</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @keyframes bounce {
+            0%, 100% { transform: translateY(0) translateX(-50%); }
+            50% { transform: translateY(-10px) translateX(-50%); }
+        }
+        @keyframes confetti {
+            0% { transform: translateY(0) rotate(0deg); opacity: 1; }
+            100% { transform: translateY(100vh) rotate(720deg); opacity: 0; }
+        }
+        @keyframes pulse {
+            0%, 100% { transform: scale(1); }
+            50% { transform: scale(1.05); }
+        }
+        @keyframes shake {
+            0%, 100% { transform: translateX(0); }
+            25% { transform: translateX(-10px); }
+            75% { transform: translateX(10px); }
+        }
+        .reward-animation {
+            animation: bounce 0.5s ease-in-out 3;
+        }
+        .confetti {
+            position: fixed;
+            width: 10px;
+            height: 10px;
+            animation: confetti 3s ease-out forwards;
+        }
+        .pulse-animation {
+            animation: pulse 2s infinite;
+        }
+        .shake-animation {
+            animation: shake 0.5s ease-in-out;
+        }
+        .option-btn {
+            transition: all 0.2s ease;
+        }
+        .option-btn:hover:not(:disabled) {
+            transform: scale(1.02);
+        }
+    </style>
+</head>
+<body class="bg-gradient-to-br from-purple-50 via-blue-50 to-pink-50">
+    <div id="reward-popup" class="hidden fixed top-20 left-1/2 transform -translate-x-1/2 bg-gradient-to-r from-yellow-400 to-orange-400 text-white px-6 py-3 rounded-full shadow-lg z-50 font-bold reward-animation text-lg"></div>
+
+    <div id="app" class="min-h-screen p-4">
+        <div class="max-w-3xl mx-auto">
+            <!-- Header with Gamification Stats -->
+            <div class="bg-gradient-to-r from-purple-500 to-blue-500 rounded-xl shadow-2xl p-6 mb-6 text-white">
+                <div class="flex justify-between items-center mb-4">
+                    <div>
+                        <h1 class="text-3xl font-bold mb-1">🎮 Vocabulary Quest</h1>
+                        <p class="text-purple-100">Level <span id="level">1</span> Scholar</p>
+                    </div>
+                    <div class="text-right">
+                        <div class="flex items-center gap-2 justify-end mb-1">
+                            <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="text-yellow-300">
+                                <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon>
+                            </svg>
+                            <span class="text-3xl font-bold" id="points">0</span>
+                        </div>
+                        <p class="text-sm text-purple-100">XP Points</p>
+                    </div>
+                </div>
+                
+                <div class="mb-2">
+                    <div class="flex justify-between text-sm mb-1">
+                        <span>Level Progress</span>
+                        <span><span id="level-progress">0</span>% to Level <span id="next-level">2</span></span>
+                    </div>
+                    <div class="w-full bg-purple-700 rounded-full h-4">
+                        <div id="level-bar" class="bg-gradient-to-r from-yellow-400 to-orange-400 h-4 rounded-full transition-all duration-500 shadow-md" style="width: 0%"></div>
+                    </div>
+                </div>
+
+                <div class="flex gap-4 mt-4 flex-wrap">
+                    <div class="flex items-center gap-2 bg-white bg-opacity-20 px-4 py-2 rounded-lg backdrop-blur-sm">
+                        <span class="text-2xl pulse-animation">🔥</span>
+                        <span class="font-bold"><span id="streak">0</span> Streak!</span>
+                    </div>
+                    <div class="flex items-center gap-2 bg-white bg-opacity-20 px-4 py-2 rounded-lg backdrop-blur-sm">
+                        <span class="text-2xl">🎯</span>
+                        <span class="font-bold"><span id="accuracy">0</span>% Accuracy</span>
+                    </div>
+                    <div class="flex items-center gap-2 bg-white bg-opacity-20 px-4 py-2 rounded-lg backdrop-blur-sm">
+                        <span class="text-2xl">⚡</span>
+                        <span class="font-bold"><span id="combo">0</span>x Combo</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Quiz Section -->
+            <div class="bg-white rounded-xl shadow-2xl p-6 mb-4">
+                <div class="mb-4">
+                    <div class="flex justify-between text-sm text-gray-600 mb-2">
+                        <span class="font-semibold">Question <span id="current-question">1</span> of <span id="total-questions">10</span></span>
+                        <span class="flex items-center gap-1 text-emerald-600 font-bold">
+                            ✓ <span id="correct-count">0</span> Correct
+                        </span>
+                    </div>
+                    <div class="w-full bg-gradient-to-r from-purple-200 to-blue-200 rounded-full h-4 overflow-hidden">
+                        <div id="progress-bar" class="bg-gradient-to-r from-purple-500 to-blue-500 h-4 rounded-full transition-all duration-500 shadow-md" style="width: 10%"></div>
+                    </div>
+                </div>
+
+                <!-- Milestone Alert -->
+                <div id="milestone-alert" class="hidden mb-4 p-3 bg-gradient-to-r from-amber-100 to-yellow-100 border-2 border-yellow-400 rounded-lg text-center">
+                    <span class="text-lg font-bold text-amber-700" id="milestone-text"></span>
+                </div>
+
+                <!-- Quiz Question -->
+                <div id="quiz-area" class="mb-6">
+                    <div class="bg-gradient-to-br from-purple-100 to-blue-100 rounded-2xl p-8 border-4 border-purple-300 mb-6 shadow-lg">
+                        <div class="mb-4 flex justify-between items-center">
+                            <span class="inline-block px-4 py-1 bg-purple-500 text-white rounded-full text-sm font-bold">DEFINITION</span>
+                            <span class="text-3xl" id="question-emoji">🤔</span>
+                        </div>
+                        <p id="question-text" class="text-2xl font-bold text-slate-800 mb-2"></p>
+                        <p class="text-purple-600 text-sm font-semibold">Select the word that matches this definition:</p>
+                    </div>
+
+                    <!-- Answer Options -->
+                    <div id="options-container" class="space-y-3">
+                        <!-- Options will be inserted here -->
+                    </div>
+                </div>
+
+                <!-- Feedback Area -->
+                <div id="feedback" class="hidden mb-6 p-4 rounded-lg"></div>
+
+                <!-- Next Button -->
+                <button id="next-btn" class="hidden w-full bg-gradient-to-r from-purple-500 to-blue-500 text-white py-4 rounded-xl hover:from-purple-600 hover:to-blue-600 transition-all font-bold text-lg shadow-lg transform hover:scale-105">
+                    Next Question →
+                </button>
+            </div>
+
+            <!-- Achievements -->
+            <div class="bg-white rounded-xl shadow-2xl p-6 mb-4">
+                <h2 class="text-xl font-bold text-gray-800 mb-4 flex items-center gap-2">
+                    <span class="text-2xl">🏅</span>
+                    Achievements
+                </h2>
+                <div class="grid grid-cols-2 gap-3" id="badges-container"></div>
+            </div>
+
+            <!-- Stats -->
+            <div class="bg-white rounded-xl shadow-2xl p-6">
+                <h2 class="text-xl font-bold text-gray-800 mb-4 flex items-center gap-2">
+                    <span class="text-2xl">📊</span>
+                    Performance Stats
+                </h2>
+                <div class="grid grid-cols-3 gap-4 text-center">
+                    <div class="p-4 bg-gradient-to-br from-emerald-50 to-emerald-100 rounded-xl border-2 border-emerald-200 shadow-md">
+                        <p class="text-4xl font-bold text-emerald-600" id="stat-correct">0</p>
+                        <p class="text-sm text-gray-600 font-semibold mt-1">Correct</p>
+                    </div>
+                    <div class="p-4 bg-gradient-to-br from-red-50 to-red-100 rounded-xl border-2 border-red-200 shadow-md">
+                        <p class="text-4xl font-bold text-red-600" id="stat-incorrect">0</p>
+                        <p class="text-sm text-gray-600 font-semibold mt-1">Incorrect</p>
+                    </div>
+                    <div class="p-4 bg-gradient-to-br from-blue-50 to-blue-100 rounded-xl border-2 border-blue-200 shadow-md">
+                        <p class="text-4xl font-bold text-blue-600" id="stat-total">10</p>
+                        <p class="text-sm text-gray-600 font-semibold mt-1">Total</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const questions = [
+            {
+                word: "Obsequious",
+                definition: "Obedient or attentive to an excessive or servile degree",
+                options: ["Obsequious", "Perfidious", "Truculent", "Laconic"]
+            },
+            {
+                word: "Perfidious",
+                definition: "Deceitful and untrustworthy",
+                options: ["Insipid", "Perfidious", "Obsequious", "Eloquent"]
+            },
+            {
+                word: "Truculent",
+                definition: "Eager or quick to argue or fight; aggressively defiant",
+                options: ["Pragmatic", "Laconic", "Truculent", "Ambiguous"]
+            },
+            {
+                word: "Insipid",
+                definition: "Lacking flavor, vigor, or interest; dull",
+                options: ["Resilient", "Insipid", "Meticulous", "Perfidious"]
+            },
+            {
+                word: "Laconic",
+                definition: "Using very few words; brief and concise",
+                options: ["Verbose", "Obsequious", "Laconic", "Eloquent"]
+            },
+            {
+                word: "Eloquent",
+                definition: "Fluent or persuasive in speaking or writing",
+                options: ["Eloquent", "Truculent", "Candid", "Insipid"]
+            },
+            {
+                word: "Pragmatic",
+                definition: "Dealing with things sensibly and realistically",
+                options: ["Ambiguous", "Pragmatic", "Verbose", "Resilient"]
+            },
+            {
+                word: "Ambiguous",
+                definition: "Open to more than one interpretation; unclear",
+                options: ["Meticulous", "Laconic", "Ambiguous", "Perfidious"]
+            },
+            {
+                word: "Resilient",
+                definition: "Able to withstand or recover quickly from difficulties",
+                options: ["Resilient", "Obsequious", "Insipid", "Candid"]
+            },
+            {
+                word: "Meticulous",
+                definition: "Showing great attention to detail; very careful",
+                options: ["Pragmatic", "Eloquent", "Meticulous", "Truculent"]
+            }
+        ];
+
+        const badges = [
+            { name: "First Blood", unlocked: false, icon: "⭐", requirement: 1 },
+            { name: "Streak Master", unlocked: false, icon: "🔥", requirement: 3 },
+            { name: "Half Way", unlocked: false, icon: "🎯", requirement: 5 },
+            { name: "Perfect 10", unlocked: false, icon: "💯", requirement: 10 }
+        ];
+
+        let currentIndex = 0;
+        let correctCount = 0;
+        let incorrectCount = 0;
+        let streak = 0;
+        let combo = 0;
+        let points = 0;
+        let level = 1;
+        let answered = false;
+
+        function createConfetti() {
+            const colors = ['#FFD700', '#FF6B6B', '#4ECDC4', '#45B7D1', '#FFA07A', '#98D8C8'];
+            for (let i = 0; i < 30; i++) {
+                setTimeout(() => {
+                    const confetti = document.createElement('div');
+                    confetti.className = 'confetti';
+                    confetti.style.left = Math.random() * 100 + '%';
+                    confetti.style.backgroundColor = colors[Math.floor(Math.random() * colors.length)];
+                    confetti.style.top = '-10px';
+                    document.body.appendChild(confetti);
+                    setTimeout(() => confetti.remove(), 3000);
+                }, i * 50);
+            }
+        }
+
+        function showReward(message, celebrate = false) {
+            const popup = document.getElementById('reward-popup');
+            popup.textContent = message;
+            popup.classList.remove('hidden');
+            
+            if (celebrate) createConfetti();
+            
+            setTimeout(() => popup.classList.add('hidden'), 2000);
+        }
+
+        function checkAchievements() {
+            if (correctCount === 1 && !badges[0].unlocked) {
+                badges[0].unlocked = true;
+                showMilestone('🎉 Achievement: First Blood! +50 XP');
+                points += 50;
+            }
+            if (streak === 3 && !badges[1].unlocked) {
+                badges[1].unlocked = true;
+                showMilestone('🔥 Achievement: 3x Streak Master! +100 XP');
+                points += 100;
+                createConfetti();
+            }
+            if (correctCount === 5 && !badges[2].unlocked) {
+                badges[2].unlocked = true;
+                showMilestone('🎯 Achievement: Half Way There! +150 XP');
+                points += 150;
+            }
+            if (correctCount === 10 && !badges[3].unlocked) {
+                badges[3].unlocked = true;
+                showMilestone('💯 LEGENDARY: Perfect Score! +500 XP');
+                points += 500;
+                createConfetti();
+            }
+            renderBadges();
+        }
+
+        function showMilestone(text) {
+            const alert = document.getElementById('milestone-alert');
+            document.getElementById('milestone-text').textContent = text;
+            alert.classList.remove('hidden');
+            setTimeout(() => alert.classList.add('hidden'), 3000);
+        }
+
+        function shuffleArray(array) {
+            const newArray = [...array];
+            for (let i = newArray.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [newArray[i], newArray[j]] = [newArray[j], newArray[i]];
+            }
+            return newArray;
+        }
+
+        function displayQuestion() {
+            answered = false;
+            const question = questions[currentIndex];
+            
+            document.getElementById('question-text').textContent = question.definition;
+            document.getElementById('feedback').classList.add('hidden');
+            document.getElementById('next-btn').classList.add('hidden');
+            document.getElementById('question-emoji').textContent = '🤔';
+            
+            const shuffledOptions = shuffleArray(question.options);
+            const optionsContainer = document.getElementById('options-container');
+            optionsContainer.innerHTML = shuffledOptions.map(option => `
+                <button class="option-btn w-full text-left p-5 bg-gradient-to-r from-white to-purple-50 border-3 border-purple-300 rounded-xl hover:border-purple-500 hover:shadow-lg transition-all font-semibold text-slate-700 text-lg" data-answer="${option}">
+                    ${option}
+                </button>
+            `).join('');
+            
+            document.querySelectorAll('.option-btn').forEach(btn => {
+                btn.addEventListener('click', () => handleAnswer(btn));
+            });
+            
+            updateUI();
+        }
+
+        function handleAnswer(button) {
+            if (answered) return;
+            answered = true;
+            
+            const selectedAnswer = button.dataset.answer;
+            const correctAnswer = questions[currentIndex].word;
+            const isCorrect = selectedAnswer === correctAnswer;
+            
+            if (isCorrect) {
+                correctCount++;
+                streak++;
+                combo++;
+                const earnedPoints = 100 * combo;
+                points += earnedPoints;
+                
+                button.classList.add('bg-gradient-to-r', 'from-emerald-400', 'to-green-400', 'border-emerald-500', 'text-white');
+                showFeedback(`🎉 Correct! +${earnedPoints} XP (${combo}x Combo!)`, 'success');
+                document.getElementById('question-emoji').textContent = '🎉';
+                showReward(`+${earnedPoints} XP! ${combo}x Combo!`);
+                
+                checkLevelUp();
+                checkAchievements();
+            } else {
+                incorrectCount++;
+                streak = 0;
+                combo = 0;
+                
+                button.classList.add('bg-gradient-to-r', 'from-red-400', 'to-red-500', 'border-red-600', 'text-white', 'shake-animation');
+                
+                document.querySelectorAll('.option-btn').forEach(btn => {
+                    if (btn.dataset.answer === correctAnswer) {
+                        btn.classList.add('bg-gradient-to-r', 'from-emerald-400', 'to-green-400', 'border-emerald-500', 'text-white');
+                    }
+                });
+                
+                showFeedback(`❌ Incorrect! The answer is "${correctAnswer}". Combo reset!`, 'error');
+                document.getElementById('question-emoji').textContent = '😞';
+            }
+            
+            document.querySelectorAll('.option-btn').forEach(btn => {
+                btn.disabled = true;
+                btn.classList.add('cursor-not-allowed', 'opacity-75');
+            });
+            
+            if (currentIndex < questions.length - 1) {
+                document.getElementById('next-btn').classList.remove('hidden');
+            } else {
+                setTimeout(showResults, 2000);
+            }
+            
+            updateUI();
+        }
+
+        function checkLevelUp() {
+            const pointsForNextLevel = level * 500;
+            if (points >= pointsForNextLevel) {
+                level++;
+                showReward(`🎊 LEVEL UP! You're now Level ${level}!`, true);
+            }
+        }
+
+        function showFeedback(message, type) {
+            const feedback = document.getElementById('feedback');
+            feedback.classList.remove('hidden');
+            
+            if (type === 'success') {
+                feedback.className = 'mb-6 p-4 rounded-xl bg-gradient-to-r from-emerald-100 to-green-100 border-3 border-emerald-400 text-emerald-800 font-bold text-lg shadow-lg';
+            } else {
+                feedback.className = 'mb-6 p-4 rounded-xl bg-gradient-to-r from-red-100 to-red-100 border-3 border-red-400 text-red-800 font-bold text-lg shadow-lg';
+            }
+            
+            feedback.textContent = message;
+        }
+
+        function nextQuestion() {
+            currentIndex++;
+            displayQuestion();
+        }
+
+        function showResults() {
+            const accuracy = Math.round((correctCount / questions.length) * 100);
+            const finalMessage = accuracy === 100 ? '👑 PERFECT SCORE! YOU ARE A LEGEND!' : accuracy >= 70 ? '🌟 Great Job!' : '💪 Keep Practicing!';
+            
+            document.getElementById('quiz-area').innerHTML = `
+                <div class="text-center p-8 bg-gradient-to-br from-purple-100 via-blue-100 to-pink-100 rounded-2xl border-4 border-purple-400 shadow-2xl">
+                    <div class="text-7xl mb-4">${accuracy === 100 ? '👑' : '🎓'}</div>
+                    <h2 class="text-4xl font-bold bg-gradient-to-r from-purple-600 to-blue-600 bg-clip-text text-transparent mb-4">${finalMessage}</h2>
+                    <div class="text-2xl mb-6">
+                        <p class="font-bold text-slate-800">Final Score: <span class="text-emerald-600">${correctCount}</span>/${questions.length}</p>
+                        <p class="text-3xl font-bold text-blue-600 mt-2">${accuracy}% Accuracy</p>
+                        <p class="text-2xl font-bold text-purple-600 mt-2">Total XP: ${points}</p>
+                        <p class="text-xl font-bold text-orange-600 mt-1">Level ${level} Scholar</p>
+                    </div>
+                </div>
+            `;
+            
+            if (accuracy === 100) createConfetti();
+        }
+
+        function updateUI() {
+            const accuracy = correctCount + incorrectCount > 0 
+                ? Math.round((correctCount / (correctCount + incorrectCount)) * 100) 
+                : 0;
+            
+            const pointsForNextLevel = level * 500;
+            const levelProgress = Math.floor((points / pointsForNextLevel) * 100);
+            
+            document.getElementById('current-question').textContent = currentIndex + 1;
+            document.getElementById('total-questions').textContent = questions.length;
+            document.getElementById('correct-count').textContent = correctCount;
+            document.getElementById('streak').textContent = streak;
+            document.getElementById('combo').textContent = combo;
+            document.getElementById('accuracy').textContent = accuracy;
+            document.getElementById('points').textContent = points;
+            document.getElementById('level').textContent = level;
+            document.getElementById('next-level').textContent = level + 1;
+            document.getElementById('level-progress').textContent = Math.min(levelProgress, 100);
+            document.getElementById('level-bar').style.width = Math.min(levelProgress, 100) + '%';
+            
+            const progressPercent = Math.round(((currentIndex + 1) / questions.length) * 100);
+            document.getElementById('progress-bar').style.width = progressPercent + '%';
+            
+            document.getElementById('stat-correct').textContent = correctCount;
+            document.getElementById('stat-incorrect').textContent = incorrectCount;
+            document.getElementById('stat-total').textContent = questions.length;
+        }
+
+        function renderBadges() {
+            const container = document.getElementById('badges-container');
+            container.innerHTML = badges.map(badge => `
+                <div class="p-4 rounded-xl border-2 text-center transition-all transform hover:scale-105 ${
+                    badge.unlocked 
+                        ? 'bg-gradient-to-br from-yellow-50 to-orange-50 border-yellow-400 shadow-lg' 
+                        : 'bg-gray-100 border-gray-300 opacity-50'
+                }">
+                    <div class="text-4xl mb-2">${badge.icon}</div>
+                    <p class="text-sm font-bold text-gray-700">${badge.name}</p>
+                    ${badge.unlocked ? '<p class="text-xs text-green-600 font-bold mt-1">✓ UNLOCKED!</p>' : ''}
+                </div>
+            `).join('');
+        }
+
+        document.getElementById('next-btn').addEventListener('click', nextQuestion);
+
+        renderBadges();
+        displayQuestion();
+    </script>
+</body>
+</html>
